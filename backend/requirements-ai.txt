@@ -1,0 +1,2 @@
+# Install alongside existing requirements.txt; solver version range not yet tested here.
+ortools>=9.12,<10
