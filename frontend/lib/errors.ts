@@ -1,0 +1,2 @@
+export class ApiError extends Error { status:number; detail:unknown; constructor(status:number, detail:unknown){super(errorMessage(detail));this.status=status;this.detail=detail;this.name='ApiError';} }
+export function errorMessage(d:unknown):string {if(typeof d==='string')return d;if(Array.isArray(d))return d.map(x=>`${Array.isArray(x?.loc)?x.loc.join('.'): 'Field'}: ${x?.msg??'Invalid value'}`).join('; ');if(d&&typeof d==='object'&&'message' in d&&typeof d.message==='string')return d.message;return 'Request failed. Please retry.';}
