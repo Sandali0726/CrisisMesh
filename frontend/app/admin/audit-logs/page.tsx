@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="audit"/>}
+import AdminTable from '@/features/admin/AdminTable';
+export default function Page(){return <AdminTable mode="audit"/>;}
