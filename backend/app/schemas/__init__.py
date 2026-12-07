@@ -1,0 +1,1 @@
+"""CrisisMesh API contract models."""
