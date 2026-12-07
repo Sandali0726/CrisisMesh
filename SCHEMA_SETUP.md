@@ -1,0 +1,8 @@
+# CrisisMesh Pydantic schemas
+Based on Stage 06 openapi.yaml (80 named components) and Stage 05 SQL constraints. Import classes by their OpenAPI component names, e.g. `from app.schemas.report import ReportCreate` and `from app.schemas.allocation import Generate, Plan`. Nested models have descriptive generated names. No existing backend files are replaced.
+
+Run from backend with the existing virtual environment activated: `python -m unittest discover -s tests -v`.
+
+For PATCH use `model_dump(mode='json', exclude_unset=True)`; omitted fields must not overwrite stored values. For optional response fields that disallow explicit null, use `response_model_exclude_unset=True` and supply only actual values. The models intentionally require timezone-aware datetimes, strict numeric values, paired coordinates, ordered demands and exclusive resource references. Defaults for allocation strategy/weights and resource status follow Stage 06 and SQL. OpenAPI names take precedence over earlier illustrative class names. JSONB payloads use JSON-compatible types. Existing authentication routes are not changed; reconcile Profile/Check with their actual response before attaching response models. Multipart uploads require FastAPI UploadFile and separate content validation. Query/path validation, authorization, database transactions, state transitions, solver correctness and simulation isolation require service implementation. The simulation flag alone cannot enforce isolation.
+
+Tests exercise all 80 named components' schema generation and selected validation cases; not exhaustive OpenAPI equivalence or endpoint integration tests. Tested with Pydantic 2.13.5, not the exact local environment. No database changes required.
