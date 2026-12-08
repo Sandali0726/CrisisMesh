@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="assignments"/>}
+import Assignments from '@/features/coordination/Assignments';
+export default async function Page({params}:{params:Promise<{id:string}>}){return <Assignments responder id={(await params).id}/>}
