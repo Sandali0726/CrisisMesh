@@ -5,7 +5,9 @@ from uuid import UUID
 from sqlalchemy import text
 
 from ..core.exceptions import BusinessError
+from ..core.security import Role
 from ..core.transactions import transaction
+from ..algorithms.demand import estimate
 from ..algorithms.priority import assess
 from .audit_service import record_audit
 
@@ -14,12 +16,14 @@ def _incident_sql() -> str:
     return """
         SELECT i.id, i.title, i.incident_type, i.status, i.priority,
                i.latitude, i.longitude, i.version,
-               (SELECT count(*) FROM public.incident_reports ir WHERE ir.incident_id=i.id) AS report_count,
+               (SELECT count(*) FROM public.incident_reports ir WHERE ir.incident_id=i.id AND ir.review_status<>'rejected') AS report_count,
                (SELECT count(*) FROM public.incident_conflicts ic WHERE ic.incident_id=i.id AND ic.status='unresolved') AS unresolved_conflict_count,
-               (SELECT min((ic.value_json #>> '{}')::int) FROM public.incident_claims ic
-                  WHERE ic.incident_id=i.id AND ic.field_name='people_count' AND jsonb_typeof(ic.value_json)='number') AS minimum_reported,
-               (SELECT max((ic.value_json #>> '{}')::int) FROM public.incident_claims ic
-                  WHERE ic.incident_id=i.id AND ic.field_name='people_count' AND jsonb_typeof(ic.value_json)='number') AS maximum_reported,
+               (SELECT min(CASE WHEN jsonb_typeof(ic.value_json)='object' THEN (ic.value_json->>'value')::int ELSE (ic.value_json #>> '{}')::int END) FROM public.incident_claims ic
+                  WHERE ic.incident_id=i.id AND ic.field_name='people_count'
+                    AND (jsonb_typeof(ic.value_json)='number' OR jsonb_typeof(ic.value_json->'value')='number')) AS minimum_reported,
+               (SELECT max(CASE WHEN jsonb_typeof(ic.value_json)='object' THEN (ic.value_json->>'value')::int ELSE (ic.value_json #>> '{}')::int END) FROM public.incident_claims ic
+                  WHERE ic.incident_id=i.id AND ic.field_name='people_count'
+                    AND (jsonb_typeof(ic.value_json)='number' OR jsonb_typeof(ic.value_json->'value')='number')) AS maximum_reported,
                (SELECT (c.resolution_json->>'value')::int FROM public.incident_conflicts c
                   WHERE c.incident_id=i.id AND c.field_name='people_count' AND c.status='resolved'
                   ORDER BY c.resolved_at DESC NULLS LAST, c.id DESC LIMIT 1) AS confirmed
@@ -53,8 +57,15 @@ def page(limit: int, offset: int):
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-def detail(incident_id: UUID):
+def detail(incident_id: UUID, user=None):
     with transaction() as db:
+        if user is not None and user.role == Role.responder:
+            assigned = db.execute(text("""
+                SELECT 1 FROM public.assignments
+                WHERE incident_id=:id AND assigned_to=:user AND status IN ('assigned','in_progress')
+            """), {"id": incident_id, "user": user.id}).first()
+            if assigned is None:
+                raise BusinessError(404, "INCIDENT_NOT_FOUND", "Incident not found")
         return _incident(db, incident_id)
 
 
@@ -110,7 +121,7 @@ def review_report(incident_id: UUID, report_id: UUID, body, user):
             raise BusinessError(409, "STALE_INCIDENT", "Incident changed; refresh before reviewing evidence")
         updated = db.execute(text("""
             UPDATE public.incident_reports SET review_status=:status, reviewed_by=:user, reviewed_at=now()
-            WHERE incident_id=:incident_id AND report_id=:report_id
+            WHERE incident_id=:incident_id AND report_id=:report_id AND review_status='pending'
             RETURNING incident_id, report_id, relationship, similarity_score, review_status
         """), {"status": body.review_status, "user": user.id, "incident_id": incident_id, "report_id": report_id}).mappings().one_or_none()
         if updated is None:
@@ -144,13 +155,24 @@ def set_lifecycle(incident_id: UUID, body, user, status: str):
         current = _incident(db, incident_id, lock=True)
         if current["version"] != body.expected_version:
             raise BusinessError(409, "STALE_INCIDENT", "Incident changed; refresh before changing state")
-        if status == "verified" and db.execute(text("SELECT 1 FROM public.incident_conflicts WHERE incident_id=:id AND status='unresolved' LIMIT 1"), {"id": incident_id}).first():
-            raise BusinessError(409, "UNRESOLVED_CONFLICTS", "Resolve conflicts before verification")
+        if current["status"] not in ("detected", "under_review"):
+            raise BusinessError(409, "ALREADY_REVIEWED", "Incident already reviewed")
+        if status == "verified" and db.execute(text("""
+            SELECT EXISTS(SELECT 1 FROM public.incident_reports WHERE incident_id=:id AND review_status='pending')
+                OR EXISTS(SELECT 1 FROM public.incident_conflicts WHERE incident_id=:id AND status='unresolved')
+                OR NOT EXISTS(SELECT 1 FROM public.incident_reports WHERE incident_id=:id AND review_status='approved')
+        """), {"id": incident_id}).scalar_one():
+            raise BusinessError(409, "REVIEW_REQUIRED", "Approve evidence and resolve conflicts before verification")
         row = db.execute(text("""
             UPDATE public.incidents SET status=:status, verified_by=CASE WHEN :status='verified' THEN :user ELSE verified_by END,
               verified_at=CASE WHEN :status='verified' THEN now() ELSE verified_at END, version=version+1, updated_at=now()
             WHERE id=:id RETURNING id, title, incident_type, status, priority, latitude, longitude, version
         """), {"id": incident_id, "status": status, "user": user.id}).mappings().one()
+        if status == "verified":
+            db.execute(text("""
+                UPDATE public.reports SET status='linked', updated_at=now()
+                WHERE id IN (SELECT report_id FROM public.incident_reports WHERE incident_id=:id AND review_status='approved')
+            """), {"id": incident_id})
         record_audit(db, actor_id=user.id, action=f"incident_{status}", entity_type="incident", entity_id=incident_id)
         result = _incident(db, incident_id)
     return result
@@ -173,7 +195,14 @@ def generate_assessment(incident_id: UUID, expected_version: int, user):
         incident = _incident(db, incident_id, lock=True)
         if incident["version"] != expected_version:
             raise BusinessError(409, "STALE_INCIDENT", "Incident changed; refresh before assessing")
-        rows = db.execute(text("SELECT value_json #>> '{}' AS value, report_id FROM public.incident_claims WHERE incident_id=:id AND field_name='people_count' AND jsonb_typeof(value_json)='number'"), {"id": incident_id}).mappings().all()
+        rows = db.execute(text("""
+            SELECT CASE WHEN jsonb_typeof(c.value_json)='object' THEN c.value_json->>'value' ELSE c.value_json #>> '{}' END AS value,
+                   c.report_id
+            FROM public.incident_claims c
+            JOIN public.incident_reports r ON r.incident_id=c.incident_id AND r.report_id=c.report_id
+            WHERE c.incident_id=:id AND c.field_name='people_count' AND r.review_status='approved'
+              AND (jsonb_typeof(c.value_json)='number' OR jsonb_typeof(c.value_json->'value')='number')
+        """), {"id": incident_id}).mappings().all()
         counts = [int(r["value"]) for r in rows]
         if counts:
             factors = {"life_threat": (0.3, 0.8) if max(counts) >= 10 else (0.1, 0.5), "people": (min(1, max(counts) / 50), min(1, max(counts) / 20)), "hazard": (0.2, 0.7), "vulnerability": (0.1, 0.5), "waiting": (0.0, 0.5)}
@@ -182,6 +211,18 @@ def generate_assessment(incident_id: UUID, expected_version: int, user):
         result = assess(factors)
         evidence = result.evidence_refs + [{"claim_report_id": str(r["report_id"])} for r in rows]
         db.execute(text("INSERT INTO public.incident_assessments(incident_id,suggested_priority,rationale,evidence_refs,assessed_by) VALUES (:id,:priority,:rationale,CAST(:refs AS jsonb),:user)"), {"id": incident_id, "priority": result.suggested_priority, "rationale": result.rationale, "refs": json.dumps(evidence), "user": user.id})
+        demand = estimate(counts, expected_version=expected_version)
+        if demand is not None:
+            db.execute(text("""
+                INSERT INTO public.incident_demands(incident_id,resource_type_id,low_quantity,expected_quantity,high_quantity,source)
+                SELECT :id,id,:low,:expected,:high,'unverified_estimate'
+                FROM public.resource_types WHERE code='BOAT' AND unit='persons'
+                ON CONFLICT(incident_id,resource_type_id) DO UPDATE SET
+                    low_quantity=EXCLUDED.low_quantity, expected_quantity=EXCLUDED.expected_quantity,
+                    high_quantity=EXCLUDED.high_quantity, source=EXCLUDED.source
+                WHERE incident_demands.verified_by IS NULL
+            """), {"id": incident_id, "low": demand.low_quantity, "expected": demand.expected_quantity, "high": demand.high_quantity})
+        db.execute(text("UPDATE public.incidents SET version=version+1, updated_at=now() WHERE id=:id"), {"id": incident_id})
         record_audit(db, actor_id=user.id, action="incident_assessment_generated", entity_type="incident", entity_id=incident_id)
     return {"suggested_priority": result.suggested_priority, "confirmed_priority": None, "rationale": result.rationale, "evidence_refs": evidence}
 
@@ -191,14 +232,26 @@ def confirm_assessment(incident_id: UUID, body, user):
         incident = _incident(db, incident_id, lock=True)
         if incident["version"] != body.expected_version:
             raise BusinessError(409, "STALE_INCIDENT", "Incident changed; refresh before confirming")
-        row = db.execute(text("""
-            UPDATE public.incident_assessments SET confirmed_priority=:priority, rationale=:rationale, assessed_by=:user
-            WHERE id=(SELECT id FROM public.incident_assessments WHERE incident_id=:id ORDER BY created_at DESC,id DESC LIMIT 1)
-            RETURNING suggested_priority, confirmed_priority, rationale, evidence_refs
-        """), {"id": incident_id, "priority": body.confirmed_priority, "rationale": body.rationale, "user": user.id}).mappings().one_or_none()
-        if row is None:
+        latest = db.execute(text("""
+            SELECT suggested_priority, evidence_refs FROM public.incident_assessments
+            WHERE incident_id=:id ORDER BY created_at DESC,id DESC LIMIT 1
+        """), {"id": incident_id}).mappings().one_or_none()
+        if latest is None:
             raise BusinessError(404, "ASSESSMENT_NOT_FOUND", "Generate an assessment before confirming it")
-        db.execute(text("UPDATE public.incidents SET priority=:priority, version=version+1, updated_at=now() WHERE id=:id"), {"id": incident_id, "priority": body.confirmed_priority})
+        row = db.execute(text("""
+            INSERT INTO public.incident_assessments
+              (incident_id,suggested_priority,confirmed_priority,rationale,evidence_refs,assessed_by)
+            VALUES (:id,:suggested,:confirmed,:rationale,CAST(:evidence AS jsonb),:user)
+            RETURNING suggested_priority,confirmed_priority,rationale,evidence_refs
+        """), {
+            "id": incident_id,
+            "suggested": latest["suggested_priority"],
+            "confirmed": body.confirmed_priority.value,
+            "rationale": body.rationale,
+            "evidence": json.dumps(latest["evidence_refs"]),
+            "user": user.id,
+        }).mappings().one()
+        db.execute(text("UPDATE public.incidents SET priority=:priority, version=version+1, updated_at=now() WHERE id=:id"), {"id": incident_id, "priority": body.confirmed_priority.value})
         record_audit(db, actor_id=user.id, action="incident_assessment_confirmed", entity_type="incident", entity_id=incident_id, details={"priority": body.confirmed_priority})
     return dict(row)
 

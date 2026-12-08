@@ -24,7 +24,9 @@ def persist(db,job,result):
         args.update(v=json.dumps(value),time=report['observed_at'],ref=str(job.report_id))
         claim=db.execute(text("INSERT INTO public.incident_claims(incident_id,report_id,field_name,value_json,observed_at,evidence_ref) VALUES (:i,:r,'people_count',CAST(:v AS jsonb),:time,:ref) RETURNING id"),args).scalar_one()
         for old in db.execute(text("SELECT id,value_json,observed_at FROM public.incident_claims WHERE incident_id=:i AND field_name='people_count' AND id<>:c"),{'i':iid,'c':claim}).mappings():
-            n=old['value_json'].get('value'); m=e.people_count
+            value=old['value_json']
+            n=value.get('value') if isinstance(value,dict) else value
+            m=e.people_count
             if isinstance(n,int) and old['observed_at']==report['observed_at'] and abs(n-m)>=1 and abs(n-m)/max(n,m,1)>=.2:
                 conflict=db.execute(text("INSERT INTO public.incident_conflicts(incident_id,field_name) VALUES (:i,'people_count') RETURNING id"),args).scalar_one()
                 for cid in (claim,old['id']): db.execute(text('INSERT INTO public.conflict_claims(conflict_id,incident_id,claim_id) VALUES (:f,:i,:c)'),{'f':conflict,'i':iid,'c':cid})
