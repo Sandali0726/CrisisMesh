@@ -1,0 +1,26 @@
+name: Deployment CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cm-backend backend
+      - run: docker build -t cm-frontend --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:8001/api/v1 --build-arg NEXT_PUBLIC_SUPABASE_URL=https://example.com --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci_dummy frontend
+      - run: |
+          docker run -d --name cm-backend -p 127.0.0.1:8001:8000 -e DATABASE_URL=postgresql+psycopg://test:test@localhost/test -e SUPABASE_URL=https://example.com -e SUPABASE_PUBLISHABLE_KEY=test cm-backend
+          docker run -d --name cm-frontend -p 127.0.0.1:3000:3000 cm-frontend
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8001/api/v1/health && curl -fsS http://localhost:3000/login >/dev/null; then break; fi
+            sleep 2
+          done
+          python scripts/smoke.py --skip-ready
+      - if: failure()
+        run: docker logs cm-backend || true; docker logs cm-frontend || true

@@ -22,9 +22,12 @@ def setup_engine():
             if conn.execute(text("SELECT to_regclass('public.profiles') IS NOT NULL OR to_regclass('auth.users') IS NOT NULL")).scalar_one():
                 raise RuntimeError('Database is not fresh; recreate disposable container')
             conn.exec_driver_sql('CREATE SCHEMA auth; CREATE SCHEMA extensions; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN')
+            # The image preinstalls PostGIS in public. Recreate only in this fresh test DB.
+            conn.exec_driver_sql('DROP EXTENSION IF EXISTS postgis_topology; DROP EXTENSION IF EXISTS postgis; CREATE EXTENSION postgis WITH SCHEMA extensions')
         migration = (ROOT / 'supabase/migrations/001_initial_schema.sql').read_text(encoding='utf-8')
         with engine.connect().execution_options(isolation_level='AUTOCOMMIT') as conn:
-            conn.exec_driver_sql(migration)
+            with conn.connection.driver_connection.cursor() as cursor:
+                cursor.execute(migration)
         return engine
     except BaseException:
         engine.dispose()
