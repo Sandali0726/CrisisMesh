@@ -8,6 +8,7 @@ from .core.database import engine
 from .core.security import Principal, Role, current_user, require_roles
 from .core.exceptions import BusinessError, business_error_handler
 from .api.v1.router import api_router
+from .schemas.common import Principal as PrincipalResponse, Check
 
 app = FastAPI(title='CrisisMesh API', version='0.1.0')
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings().cors_origins.split(',') if x.strip()], allow_methods=['GET','POST','PUT','PATCH','DELETE'], allow_headers=['Authorization','Content-Type','Idempotency-Key'])
@@ -27,11 +28,11 @@ def ready():
         conn.execute(text('SELECT 1'))
     return {'database':'ok'}
 
-@app.get('/api/v1/auth/me', response_model=Principal)
+@app.get('/api/v1/auth/me', response_model=PrincipalResponse)
 def me(user: Principal = Depends(current_user)):
     return user
 
-@app.get('/api/v1/auth/coordinator-check')
+@app.get('/api/v1/auth/coordinator-check', response_model=Check)
 def coordinator_check(user: Principal = Depends(require_roles(Role.coordinator))):
     return {'authorized':True}
 

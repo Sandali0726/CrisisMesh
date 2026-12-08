@@ -9,7 +9,7 @@ Base URL: `http://localhost:8001/api/v1`. JSON, UUID identifiers, UTC ISO 8601 t
 |---|---|---|---|---|---|---|---|
 | Dev 1 / Core | GET | `/health` | public | P0 | — | Health | 200 |
 | Dev 1 / Core | GET | `/ready` | public | P0 | — | Ready | 200 |
-| Dev 1 / Core | GET | `/auth/me` | authenticated | P0 | — | Profile | 200 |
+| Dev 1 / Core | GET | `/auth/me` | authenticated | P0 | — | Principal | 200 |
 | Dev 1 / Core | GET | `/auth/coordinator-check` | coordinator | P0 | — | Check | 200 |
 | Dev 1 / Core | GET | `/admin/users` | admin | P2 | — | ProfilePage | 200 |
 | Dev 1 / Core | PATCH | `/admin/users/{id}/role` | admin | P2 | RoleUpdate | Profile | 200 |

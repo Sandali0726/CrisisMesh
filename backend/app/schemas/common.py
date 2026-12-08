@@ -114,8 +114,13 @@ class Profile(APIModel):
     role: Role
 
 
+class Principal(APIModel):
+    id: UUID
+    role: Role
+
+
 class Check(APIModel):
-    status: str = None  # omitted field; explicit null is rejected
+    authorized: Literal[True]
 
 
 class ErrorDetail(APIModel):

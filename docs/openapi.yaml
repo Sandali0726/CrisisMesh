@@ -82,7 +82,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Profile'
+                $ref: '#/components/schemas/Principal'
         '400':
           description: Invalid operation
           content:
@@ -4734,12 +4734,24 @@ components:
       - display_name
       - role
       additionalProperties: false
+    Principal:
+      type: object
+      properties:
+        id: *id001
+        role:
+          $ref: '#/components/schemas/Role'
+      required:
+      - id
+      - role
+      additionalProperties: false
     Check:
       type: object
       properties:
-        status:
-          type: string
-      required: []
+        authorized:
+          type: boolean
+          const: true
+      required:
+      - authorized
       additionalProperties: false
     ReportCreate:
       type: object
