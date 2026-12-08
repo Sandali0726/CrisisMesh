@@ -1,1 +1,2 @@
-import {ReportList} from '@/features/intelligence/Intelligence';export default function Page(){return <ReportList/>}
+import {ReportInbox} from '@/features/coordination/ReportInbox';
+export default function Page(){return <ReportInbox/>}

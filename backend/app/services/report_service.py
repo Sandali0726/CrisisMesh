@@ -44,3 +44,41 @@ def media(user,id,limit,offset):
         total=db.execute(text('SELECT count(*) FROM public.report_media WHERE report_id=:id'),{'id':id}).scalar_one()
         rows=db.execute(text('SELECT id,report_id,mime_type,storage_path FROM public.report_media WHERE report_id=:id ORDER BY created_at,id LIMIT :limit OFFSET :offset'),dict(id=id,limit=limit,offset=offset)).mappings().all()
     return dict(items=[dict(id=r['id'],report_id=id,mime_type=r['mime_type'],status='uploaded',signed_url=storage.signed(r['storage_path'])) for r in rows],total=total,limit=limit,offset=offset)
+
+def extraction(user,id):
+    with transaction() as db:
+        repo.get(db,id,user)
+        row=db.execute(text('''SELECT report_id,model_name,language,normalized_text,incident_type,people_count,
+          resource_needs,urgency_signals,image_observations,evidence_refs
+          FROM public.report_extractions WHERE report_id=:id'''),{'id':id}).mappings().one_or_none()
+        if row is None: raise BusinessError(404,'EXTRACTION_NOT_FOUND','No extraction exists for this report')
+    return dict(row)
+
+def jobs(user,limit,offset):
+    with transaction() as db:
+        total=db.execute(text("SELECT count(*) FROM public.processing_jobs WHERE job_type='process_report'")).scalar_one()
+        rows=db.execute(text("""SELECT id,report_id,status,attempt_count,max_attempts,available_at
+          FROM public.processing_jobs WHERE job_type='process_report'
+          ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset"""),{'limit':limit,'offset':offset}).mappings().all()
+    return dict(items=[dict(r) for r in rows],total=total,limit=limit,offset=offset)
+
+def job(user,id):
+    with transaction() as db:
+        row=db.execute(text("""SELECT id,report_id,status,attempt_count,max_attempts,available_at
+          FROM public.processing_jobs WHERE id=:id AND job_type='process_report'"""),{'id':id}).mappings().one_or_none()
+        if row is None: raise BusinessError(404,'JOB_NOT_FOUND','Processing job not found')
+    return dict(row)
+
+def retry_processing(user,id):
+    with transaction() as db:
+        repo.get(db,id,user)
+        row=db.execute(text("""UPDATE public.processing_jobs SET status='pending',attempt_count=0,available_at=now(),
+          locked_at=NULL,lease_owner=NULL,last_error=NULL,completed_at=NULL
+          WHERE report_id=:id AND job_type='process_report' AND status IN ('failed','pending')
+          RETURNING id,report_id,status,attempt_count,max_attempts,available_at"""),{'id':id}).mappings().one_or_none()
+        if row is None:
+            existing=db.execute(text("SELECT status FROM public.processing_jobs WHERE report_id=:id AND job_type='process_report'"),{'id':id}).scalar_one_or_none()
+            if existing in ('running','completed'): raise BusinessError(409,'JOB_NOT_RETRYABLE','Processing job is already active or complete')
+            jid=job_repository.enqueue(db,id)
+            row=db.execute(text("SELECT id,report_id,status,attempt_count,max_attempts,available_at FROM public.processing_jobs WHERE id=:id"),{'id':jid}).mappings().one()
+    return dict(row)

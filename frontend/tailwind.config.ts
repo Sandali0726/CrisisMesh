@@ -1,2 +1,2 @@
 import type { Config } from 'tailwindcss';
-export default {content:['./app/**/*.{ts,tsx}','./components/**/*.{ts,tsx}'],theme:{extend:{colors:{navy:'#0F172A',primary:'#0E7490',surface:'#F8FAFC'}}},plugins:[]} satisfies Config;
+export default {content:['./app/**/*.{ts,tsx}','./components/**/*.{ts,tsx}','./features/**/*.{ts,tsx}'],theme:{extend:{colors:{navy:'#17202F',primary:'#C9423F',surface:'#F7F8F7',ink:'#17202F',muted:'#687386',line:'#E5E7EB',signal:'#F3A63B',critical:'#B4233F',safe:'#0F8A83'},boxShadow:{soft:'0 14px 40px rgba(23,32,47,.08)',lift:'0 22px 50px rgba(23,32,47,.14)'},fontFamily:{sans:['Arial','Noto Sans Sinhala','Noto Sans Tamil','sans-serif']},borderRadius:{'2xl':'1.25rem'}}},plugins:[]} satisfies Config;

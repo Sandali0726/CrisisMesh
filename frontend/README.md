@@ -1,2 +1,23 @@
-# CrisisMesh frontend foundation
-Extract at repository root. Only frontend/ is included. Node 22.13+; npm install, copy .env.example to .env.local, set public key, npm run dev. Run backend on port 8001. Use existing provisioned demo accounts. Runtime /auth/me returns id and role only; do not infer role from metadata. Client guards are UX only; FastAPI enforces authorization. Browser session uses Supabase local persistence; no private operational data is cached by the worker. No signup, offline drafts, module business logic or operational API routes implemented. Translation coverage is shared navigation and login, not all messages; review native translations. Run npm test, npm run typecheck, npm run build, npm run start. Test all four roles and direct wrong-role URLs; logout; reload; offline navigation in production; check browser network for bearer auth and no private caches. Run npm run generate:api against existing docs/openapi.yaml when installing; generated contract is proposed, not runtime truth. Existing backend CORS needs PUT and Idempotency-Key before those future calls; no backend edits included. Package versions are proposed pins; registry unavailable during packaging, so verify npm install and npm audit, commit generated lockfile. Never commit .env.local. No live authentication tested in packaging environment.
+# CrisisMesh frontend
+
+Run the backend on `http://localhost:8001`, copy `.env.example` to `.env.local`, and run:
+
+```powershell
+npm install
+npm run dev
+```
+
+The app is a Next.js PWA with citizen, coordinator, responder, and admin workspaces. Public Supabase settings belong in `.env.local`; never put a service-role key in a `NEXT_PUBLIC_` variable.
+
+On a phone, open the running site in Chrome or Edge and use **Install CrisisMesh** / **Add to home screen**. The app shell provides mobile bottom navigation and an offline fallback; authenticated API requests are never cached by the service worker.
+
+Checks:
+
+```powershell
+npm run generate:api
+npm run typecheck
+npm run build
+npm test
+```
+
+Node.js 22.13+ is required for the test script.
