@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="incidents"/>}
+import IncidentWorkspace from '@/features/coordination/IncidentWorkspace';
+export default function Page(){return <IncidentWorkspace/>}

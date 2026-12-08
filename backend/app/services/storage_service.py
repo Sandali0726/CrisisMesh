@@ -1,4 +1,3 @@
-import os
 import httpx
 from ..core.config import settings
 from ..core.exceptions import BusinessError
@@ -9,7 +8,8 @@ def validate(data,mime):
     valid={'image/jpeg':data.startswith(b'\xff\xd8\xff') and data.endswith(b'\xff\xd9'),'image/png':data.startswith(b'\x89PNG\r\n\x1a\n'),'image/webp':data[:4]==b'RIFF' and data[8:12]==b'WEBP'}
     if not valid.get(mime): raise BusinessError(415,'INVALID_IMAGE','Unsupported image content')
 def request(method,path,**kwargs):
-    key=os.getenv('SUPABASE_STORAGE_SERVICE_ROLE_KEY')
+    configured=settings().supabase_storage_service_role_key
+    key=configured.get_secret_value() if configured else None
     if not key: raise BusinessError(503,'STORAGE_UNCONFIGURED','Evidence storage unavailable')
     base=str(settings().supabase_url).rstrip('/')+'/storage/v1'
     headers={'apikey':key,'Authorization':'Bearer '+key,**kwargs.pop('headers',{})}

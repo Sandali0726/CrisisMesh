@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="reports"/>}
+import {CoordinatorReportDetail} from '@/features/coordination/ReportInbox';
+export default async function Page({params}:{params:Promise<{id:string}>}){return <CoordinatorReportDetail id={(await params).id}/>}

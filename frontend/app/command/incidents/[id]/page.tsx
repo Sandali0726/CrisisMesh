@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="incidents"/>}
+import IncidentDetail from '@/features/coordination/IncidentDetail';
+export default async function Page({params}:{params:Promise<{id:string}>}){return <IncidentDetail id={(await params).id}/>}
