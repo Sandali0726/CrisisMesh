@@ -35,12 +35,16 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         raise HTTPException(503, 'Authentication service unavailable')
     try:
         user_id = UUID(response.json()['id'])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, 'Invalid authentication service response')
     role = db.execute(text('SELECT role FROM public.profiles WHERE id = :id'), {'id':user_id}).scalar_one_or_none()
     if role is None:
         raise HTTPException(403, 'Application profile not provisioned')
-    return Principal(id=user_id, role=Role(role))
+    try:
+        validated_role = Role(role)
+    except (ValueError, TypeError):
+        raise HTTPException(403, 'Invalid application role') from None
+    return Principal(id=user_id, role=validated_role)
 
 def require_roles(*roles: Role):
     def check(user: Principal = Depends(current_user)) -> Principal:
