@@ -934,8 +934,14 @@ export interface components {
             display_name: string | null;
             role: components["schemas"]["Role"];
         };
+        Principal: {
+            /** Format: uuid */
+            id: string;
+            role: components["schemas"]["Role"];
+        };
         Check: {
-            status?: string;
+            /** @constant */
+            authorized: true;
         };
         ReportCreate: {
             description: string;
@@ -1552,7 +1558,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profile"];
+                    "application/json": components["schemas"]["Principal"];
                 };
             };
             /** @description Invalid operation */
