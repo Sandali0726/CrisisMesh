@@ -121,7 +121,8 @@ def _preserve_conflict(db, incident_id, field):
     values = [r["value_json"] for r in rows]
     conflict = False
     if field == "people_count" and len(values) >= 2:
-        ints = [v for v in values if type(v) is int]
+        ints = [v.get("value") if isinstance(v, dict) else v for v in values]
+        ints = [v for v in ints if type(v) is int]
         conflict = len(ints) >= 2 and compare(field, ints[0], ints[-1], comparable=True)["status"] == "conflict"
     if not conflict:
         return

@@ -16,8 +16,8 @@ def listing(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), 
 
 
 @router.get('/incidents/{id}', response_model=Incident, operation_id='get_incidents_id')
-def detail(id: UUID, user=Depends(coordinator)):
-    return svc.detail(id)
+def detail(id: UUID, user=Depends(require_roles(Role.coordinator, Role.responder))):
+    return svc.detail(id, user)
 
 
 @router.get('/incidents/{id}/reports', response_model=IncidentReportPage, operation_id='get_incidents_id_reports')
