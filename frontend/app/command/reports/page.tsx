@@ -1,1 +1,1 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="reports"/>}
+import {ReportList} from '@/features/intelligence/Intelligence';export default function Page(){return <ReportList/>}
