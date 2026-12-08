@@ -1,0 +1,4 @@
+import {api} from '@/lib/api-client';
+import type {components} from '@/types/api.generated';
+type S=components['schemas'];
+export const reports={create:(body:S['ReportCreate'],key:string)=>api<S['ReportCreated']>('/reports',{method:'POST',body:JSON.stringify(body),headers:{'Idempotency-Key':key}}),list:(offset=0)=>api<S['ReportPage']>(`/reports/me?limit=20&offset=${offset}`),detail:(id:string)=>api<S['Report']>(`/reports/${id}`),status:(id:string)=>api<S['ReportProgress']>(`/reports/${id}/status`),media:(id:string)=>api<S['MediaPage']>(`/reports/${id}/media`),submit:(id:string)=>api<S['ReportProgress']>(`/reports/${id}/submit`,{method:'POST'}),upload:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return api<S['Media']>(`/reports/${id}/media`,{method:'POST',body})}};
