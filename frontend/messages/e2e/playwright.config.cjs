@@ -1,2 +1,0 @@
-const {defineConfig}=require('@playwright/test');
-module.exports=defineConfig({testDir:'.',testMatch:'*.spec.cjs',workers:1,retries:0,use:{baseURL:'http://localhost:3000',browserName:'chromium',serviceWorkers:'block'},webServer:{command:'npm run dev',cwd:require('path').resolve(__dirname,'..'),url:'http://localhost:3000/login',reuseExistingServer:false,timeout:120000,env:{NEXT_PUBLIC_API_BASE_URL:'http://localhost:8001/api/v1',NEXT_PUBLIC_SUPABASE_URL:'https://example.com',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_ci_dummy'}}});
