@@ -40,6 +40,8 @@ npm run dev
 
 Open http://localhost:3000. The API docs are at http://localhost:8001/docs, health is http://localhost:8001/api/v1/health, and readiness is http://localhost:8001/api/v1/ready.
 
+The frontend is an installable PWA for both citizen and operations workspaces. In Chrome or Edge, open the running site and choose **Install CrisisMesh** or **Add to home screen**. The mobile shell includes bottom navigation, safe-area spacing, an install prompt, offline fallback, and does not cache authenticated API responses.
+
 If `GEMINI_API_KEY` is configured, start the processing worker in terminal 3:
 
 ```powershell
@@ -63,3 +65,5 @@ npm test
 ```
 
 The frontend test script requires Node 22 because it uses `--experimental-strip-types`. Use fictional demo data only. Do not claim real emergency-response readiness from this prototype without completing the database, AI, evaluation, and operational safety checks documented in `docs/`.
+
+If PR #5 reports merge conflicts, run `.\scripts\resolve-pr5.ps1` from a clean writable clone after committing the local UI/PWA changes. It merges `origin/main`, resolves the listed files in favor of the newer incident-processing implementation, and pushes `Optimization_simulation`.
