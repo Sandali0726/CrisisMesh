@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="allocations"/>}
+import {AllocationDetail} from '@/features/optimization/Optimization';
+export default async function Page({params}:{params:Promise<{id:string}>}){return <AllocationDetail id={(await params).id}/>}

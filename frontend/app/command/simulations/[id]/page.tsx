@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="simulations"/>}
+import {SimulationDetail} from '@/features/optimization/Optimization';
+export default async function Page({params}:{params:Promise<{id:string}>}){return <SimulationDetail id={(await params).id}/>}
