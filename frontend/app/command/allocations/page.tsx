@@ -1,1 +1,2 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="allocations"/>}
+import {Allocations} from '@/features/optimization/Optimization';
+export default function Page(){return <Allocations/>}
