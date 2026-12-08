@@ -1,1 +1,1 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="reports"/>}
+import {ReportEvidence} from '@/features/intelligence/Intelligence';export default async function Page({params}:{params:Promise<{id:string}>}){return <ReportEvidence id={(await params).id}/>}
