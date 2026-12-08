@@ -1,11 +1,11 @@
 {
-  "name": "CrisisMesh",
+  "name": "CrisisMesh Emergency Response",
   "short_name": "CrisisMesh",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#0F172A",
+  "background_color": "#F7F8F7",
+  "theme_color": "#C9423F",
   "icons": [
     {
       "src": "/icons/icon-192.png",

@@ -23,6 +23,14 @@ Set-Location .\backend
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8001
 ```
 
+If Windows blocks port 8000, use the included launcher instead:
+
+```powershell
+.\scripts\start-backend.ps1
+```
+
+Add `-Reload` when you want automatic reloads during development.
+
 Start the frontend in terminal 2:
 
 ```powershell
