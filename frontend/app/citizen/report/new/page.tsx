@@ -1,1 +1,1 @@
-import {ModulePage} from '@/components/portal';export default function Page(){return <ModulePage title="newReport"/>}
+import ReportForm from '@/features/reports/ReportForm';export default function Page(){return <ReportForm/>}
